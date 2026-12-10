@@ -1,0 +1,57 @@
+;;; uiua-repl.el --- SLIME-style REPL interaction for Uiua -*- lexical-binding: t -*-
+
+;; SPDX-License-Identifier: GPL-3.0-or-later
+;; URL: https://github.com/crmsnbleyd/uiua-mode
+
+;;; Commentary:
+
+;; A comint-based REPL for Uiua plus `uiua-repl-mode', a minor mode
+;; that sends code from `uiua-mode' buffers to it.
+
+;;; Code:
+
+(require 'ansi-color)
+(require 'cl-lib)
+(require 'comint)
+(require 'subr-x)
+(require 'uiua-mode)
+
+(defcustom uiua-repl-persistent-stack nil
+  "When non-nil, values stay on the stack from one line to the next.
+When nil, every line starts with an empty stack."
+  :type 'boolean
+  :group 'uiua)
+
+(defconst uiua-repl--sentinel "\x1e"
+  "Line sent after each input to mark the end of Uiua's reply.
+It holds only the record separator character (RS), which `uiua repl'
+rejects before parsing, quoting it back in the error report.")
+
+(defun uiua-repl--encode (source-code)
+  "Return SOURCE-CODE as a single uiua repl input, joining its lines with `\\'.
+Add `uiua-repl--sentinel' to indicate end of input.'
+Return nil if SOURCE-CODE is blank."
+  (when (string-match-p (regexp-quote uiua-repl--sentinel) source-code)
+    (user-error "Input cannot contain record separator (\\x1e)"))
+  
+  (let ((code (string-trim-right source-code)))
+    (unless (string-empty-p code)
+      (cl-loop for (line . rest) on (split-string code "\n")
+               concat (if rest
+                          (concat line "\\\n")
+                        (concat line "\n" uiua-repl--sentinel "\n"))))))
+
+(defvar uiua-repl-mode-map (make-sparse-keymap)
+  "Keymap for `uiua-repl-mode'.")
+
+;;;###autoload
+(define-minor-mode uiua-repl-mode
+  "Send Uiua code from this buffer to the REPL.
+
+\\{uiua-repl-mode-map}"
+  :lighter (:eval (if uiua-repl-persistent-stack " Uiua[p]" " Uiua[c]"))
+  :keymap uiua-repl-mode-map)
+
+(provide 'uiua-repl)
+
+;;; uiua-repl.el ends here
