@@ -15,6 +15,7 @@
 (require 'compile)
 (require 'face-remap)
 (require 'seq)
+(require 'subr-x)
 (require 'reformatter)
 (require 'regexp-opt)
 (eval-when-compile (require 'rx))
@@ -197,9 +198,9 @@ If GLYPHS is nil, only the latter behaviour is displayed."
      ("\\([gdr]\\)i" 1 'uiua-monadic-modifier )
      (,(rx
         (seq
-	 (opt (any "`¯"))
-	 (one-or-more (any "0-9"))
-	 (opt (group "." (one-or-more (any "0-9"))))))
+	 (opt (in "`¯"))
+	 (one-or-more (in "0-9"))
+	 (opt (group "." (one-or-more (in "0-9"))))))
       . 'uiua-number)
      (,(uiua--generate-font-lock-matcher
 	uiua--monadic-function-glyphs
@@ -313,12 +314,12 @@ candidate replaces the entire \\\\NAME sequence with the glyph."
             (mapcar #'car table)
             :annotation-function
             (lambda (name)
-              (when-let ((glyph (cdr (assoc name table))))
+              (when-let* ((glyph (cdr (assoc name table))))
                 (concat "  " glyph)))
             :exit-function
             (lambda (name status)
               (when (eq status 'finished)
-                (when-let ((glyph (cdr (assoc name table))))
+                (when-let* ((glyph (cdr (assoc name table))))
                   ;; At this point the completed name has been inserted.
                   ;; Delete backslash + name and insert the glyph.
                   (delete-region (- (point) (length name) 1) (point))
