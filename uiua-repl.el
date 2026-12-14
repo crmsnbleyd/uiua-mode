@@ -41,6 +41,13 @@ Return nil if SOURCE-CODE is blank."
                           (concat line "\\\n")
                         (concat line "\n" uiua-repl--sentinel "\n"))))))
 
+(defun uiua-repl--send (proc source-code)
+  "Encode SOURCE-CODE and send result to (PROCESS-SEND-STRING PROC).
+Single-threaded, the caller makes sure no other request is in flight.
+Returns `t' when a reply is sent successfully."
+  (when-let* ((encoded (uiua-repl--encode source-code)))
+    (process-send-string proc encoded) t))
+
 (defvar uiua-repl-mode-map (make-sparse-keymap)
   "Keymap for `uiua-repl-mode'.")
 
