@@ -48,6 +48,21 @@ Returns `t' when a reply is sent successfully."
   (when-let* ((encoded (uiua-repl--encode source-code)))
     (process-send-string proc encoded) t))
 
+
+(defun uiua-repl--take-reply (pending-text)
+  "Take the first complete reply from the beginning of PENDING-TEXT.
+Return nil when PENDING-TEXT does not hold a complete sentinel block.
+Returns (REPLY . REST)."
+  (when (string-match
+	 ;; match the error thrown by our sentinel
+	 (concat "^Error: .*\n"
+		 ".*\n"
+		 ".*" uiua-repl--sentinel ".*\n"
+		 ".*\n")
+	 pending-text)
+    (cons (substring pending-text 0 (match-beginning 0))
+	  (substring pending (match-end 0)))))
+
 (defvar uiua-repl-mode-map (make-sparse-keymap)
   "Keymap for `uiua-repl-mode'.")
 
