@@ -51,8 +51,8 @@ Returns `t' when a reply is sent successfully."
 
 (defun uiua-repl--take-reply (pending-text)
   "Take the first complete reply from the beginning of PENDING-TEXT.
-Return nil when PENDING-TEXT does not hold a complete sentinel block.
-Returns (REPLY . REST)."
+Return (REPLY . REST), where the input is split by the sentinel block.
+Return nil when PENDING-TEXT does not hold a complete sentinel block."
   (when (string-match
 	 ;; match the error thrown by our sentinel
 	 (concat "^Error: .*\n"
@@ -61,7 +61,23 @@ Returns (REPLY . REST)."
 		 ".*\n")
 	 pending-text)
     (cons (substring pending-text 0 (match-beginning 0))
-	  (substring pending (match-end 0)))))
+	  (substring pending-text (match-end 0)))))
+
+(defun uiua-repl--dispatch (_proc reply)
+  "Handle one complete REPLY from the REPL."
+  (message "%s" (string-trim-right reply)))
+
+(defun uiua-repl--filter (proc output)
+  "Collect OUTPUT from PROC and dispatch each complete reply in order.
+Text after the last complete reply stays in PROC's `pending-text'
+property until the rest of it arrives."
+  (process-put proc 'pending-text
+               (concat (or (process-get proc 'pending-text) "") output))
+  (let (split)
+    (while (setq split (uiua-repl--take-reply
+                        (process-get proc 'pending-text)))
+      (process-put proc 'pending-text (cdr split))
+      (uiua-repl--dispatch proc (car split)))))
 
 (defvar uiua-repl-mode-map (make-sparse-keymap)
   "Keymap for `uiua-repl-mode'.")
