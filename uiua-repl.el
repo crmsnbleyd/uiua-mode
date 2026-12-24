@@ -63,9 +63,45 @@ Return nil when PENDING-TEXT does not hold a complete sentinel block."
     (cons (substring pending-text 0 (match-beginning 0))
 	  (substring pending-text (match-end 0)))))
 
-(defun uiua-repl--dispatch (_proc reply)
-  "Handle one complete REPLY from the REPL."
-  (message "%s" (string-trim-right reply)))
+(defun uiua-repl--start (proc)
+  "Send PROC a lone sentinel, so its banner comes back as a reply to drop."
+  (process-put proc 'state 'starting)
+  (process-send-string proc (concat uiua-repl--sentinel "\n")))
+
+(defun uiua-repl--request (proc source-code callback)
+  "Queue SOURCE-CODE for PROC and call CALLBACK with its reply."
+  (process-put proc 'queue
+               (append (process-get proc 'queue)
+                       (list (cons source-code callback))))
+  (uiua-repl--pump proc))
+
+(defun uiua-repl--pump (proc)
+  "Send the next queued request to PROC if it is idle."
+  (while (and (eq (process-get proc 'state) 'idle)
+              (process-get proc 'queue))
+    (pcase-let ((`(,source-code . ,callback) (pop (process-get proc 'queue))))
+      (if (uiua-repl--send proc source-code)
+          (progn (process-put proc 'callback callback)
+                 (process-put proc 'state 'eval))
+        (with-demoted-errors "uiua-repl: %S"
+          (funcall callback ""))))))
+
+(defun uiua-repl--dispatch (proc reply)
+  "Handle REPLY from PROC according to its state."
+  (pcase (process-get proc 'state)
+    ('starting
+     (process-put proc 'state 'idle)
+     (uiua-repl--pump proc))
+    ('eval
+     (let ((callback (process-get proc 'callback)))
+       (process-put proc 'callback nil)
+       (process-put proc 'state 'idle)
+       (with-demoted-errors "uiua-repl: %S"
+         (funcall callback reply))
+       (uiua-repl--pump proc)))
+    (_
+     (message "uiua-repl: unexpected output: %s"
+              (string-trim-right reply)))))
 
 (defun uiua-repl--filter (proc output)
   "Collect OUTPUT from PROC and dispatch each complete reply in order.
