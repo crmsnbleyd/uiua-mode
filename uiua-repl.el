@@ -10,7 +10,6 @@
 
 ;;; Code:
 
-(require 'ansi-color)
 (require 'cl-lib)
 (require 'comint)
 (require 'subr-x)
@@ -33,7 +32,6 @@ Add `uiua-repl--sentinel' to indicate end of input.'
 Return nil if SOURCE-CODE is blank."
   (when (string-match-p (regexp-quote uiua-repl--sentinel) source-code)
     (user-error "Input cannot contain record separator (\\x1e)"))
-  
   (let ((code (string-trim-right source-code)))
     (unless (string-empty-p code)
       (cl-loop for (line . rest) on (split-string code "\n")
@@ -44,10 +42,9 @@ Return nil if SOURCE-CODE is blank."
 (defun uiua-repl--send (proc source-code)
   "Encode SOURCE-CODE and send result to (PROCESS-SEND-STRING PROC).
 Single-threaded, the caller makes sure no other request is in flight.
-Returns `t' when a reply is sent successfully."
+Returns t when a reply is sent successfully."
   (when-let* ((encoded (uiua-repl--encode source-code)))
     (process-send-string proc encoded) t))
-
 
 (defun uiua-repl--take-reply (pending-text)
   "Take the first complete reply from the beginning of PENDING-TEXT.
@@ -114,6 +111,41 @@ property until the rest of it arrives."
                         (process-get proc 'pending-text)))
       (process-put proc 'pending-text (cdr split))
       (uiua-repl--dispatch proc (car split)))))
+
+(defconst uiua-repl--prompt "uiua> "
+  "Prompt shown in the REPL buffer.")
+
+(defun uiua-repl--comint-send (proc input)
+  "Send INPUT to PROC and print the reply."
+  (uiua-repl--request proc input
+                      (lambda (reply)
+                        (comint-output-filter
+                         proc (concat reply uiua-repl--prompt)))))
+
+(define-derived-mode uiua-inferior-mode comint-mode "Inferior Uiua"
+  "Major mode for the Uiua REPL buffer."
+  (setq-local comint-input-sender #'uiua-repl--comint-send)
+  (setq-local comint-prompt-regexp
+              (concat "^" (regexp-quote uiua-repl--prompt))))
+
+;;;###autoload
+(defun uiua-repl ()
+  "Switch to the Uiua REPL, starting it if needed, and return its buffer."
+  (interactive)
+  (let ((buffer (get-buffer-create "*uiua*")))
+    (unless (comint-check-proc buffer)
+      ;; uiua prints a prompt when TERM is dumb or unset.
+      (let ((process-connection-type nil)
+            (comint-terminfo-terminal "xterm"))
+        (make-comint-in-buffer "uiua" buffer uiua-command nil "repl" "-p"))
+      (with-current-buffer buffer
+        (uiua-inferior-mode))
+      (let ((proc (get-buffer-process buffer)))
+        (set-process-filter proc #'uiua-repl--filter)
+        (uiua-repl--start proc)
+        (comint-output-filter proc uiua-repl--prompt)))
+    (pop-to-buffer buffer)
+    buffer))
 
 (defvar uiua-repl-mode-map (make-sparse-keymap)
   "Keymap for `uiua-repl-mode'.")
