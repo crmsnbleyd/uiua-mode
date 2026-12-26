@@ -128,10 +128,8 @@ property until the rest of it arrives."
   (setq-local comint-prompt-regexp
               (concat "^" (regexp-quote uiua-repl--prompt))))
 
-;;;###autoload
-(defun uiua-repl ()
-  "Switch to the Uiua REPL, starting it if needed, and return its buffer."
-  (interactive)
+(defun uiua-repl--buffer ()
+  "Return the REPL buffer, starting the REPL if needed."
   (let ((buffer (get-buffer-create "*uiua*")))
     (unless (comint-check-proc buffer)
       ;; uiua prints a prompt when TERM is dumb or unset.
@@ -144,10 +142,48 @@ property until the rest of it arrives."
         (set-process-filter proc #'uiua-repl--filter)
         (uiua-repl--start proc)
         (comint-output-filter proc uiua-repl--prompt)))
-    (pop-to-buffer buffer)
     buffer))
 
-(defvar uiua-repl-mode-map (make-sparse-keymap)
+;;;###autoload
+(defun uiua-repl ()
+  "Switch to the Uiua REPL, starting it if needed, and return its buffer."
+  (interactive)
+  (pop-to-buffer (uiua-repl--buffer)))
+
+(defun uiua-repl--send-code (code)
+  "Send CODE to the REPL and print it there with its reply."
+  (let ((proc (get-buffer-process (uiua-repl--buffer)))
+        (code (string-trim code "\\(?:[ \t]*\n\\)*")))
+    (uiua-repl--request
+     proc code
+     (lambda (reply)
+       (comint-output-filter
+        proc (concat code "\n" reply uiua-repl--prompt))))))
+
+(defun uiua-repl-send-region (start end)
+  "Send the region between START and END to the REPL."
+  (interactive "r")
+  (uiua-repl--send-code (buffer-substring-no-properties start end)))
+
+(defun uiua-repl-send-buffer ()
+  "Send the buffer to the REPL."
+  (interactive)
+  (uiua-repl-send-region (point-min) (point-max)))
+
+(defun uiua-repl-send-paragraph ()
+  "Send the paragraph at point to the REPL."
+  (interactive)
+  (save-excursion
+    (let ((end (progn (forward-paragraph) (point))))
+      (uiua-repl-send-region (progn (backward-paragraph) (point)) end))))
+
+(defvar uiua-repl-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "C-c C-z") #'uiua-repl)
+    (define-key map (kbd "C-c C-c") #'uiua-repl-send-paragraph)
+    (define-key map (kbd "C-c C-r") #'uiua-repl-send-region)
+    (define-key map (kbd "C-c C-k") #'uiua-repl-send-buffer)
+    map)
   "Keymap for `uiua-repl-mode'.")
 
 ;;;###autoload
