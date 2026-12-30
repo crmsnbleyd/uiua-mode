@@ -4,26 +4,24 @@
 
 * uiua-mode
 
-An Emacs major mode for [[https://www.uiua.org][Uiua]], an array programming language.
+This is an Emacs mode for [[https://www.uiua.org][Uiua]], an array language.
 
-Since the language's semantics and syntax are still very much in flux,
-the mode will change as well.  Please report any divergence from the
-major/minor releases of Uiua as GitHub issues — they are considered bugs.
+Since the language's semantics and syntax are still
+very much in flux, the mode will change as well.
 
-** Features
+Please report any divergence from the major/minor releases of Uiua
+as GitHub issues.  They are considered bugs.
 
-- Syntax highlighting for all Uiua primitives, glyphs, numbers, and strings
-- Auto-formatting on save via ~uiua fmt~ (powered by [[https://github.com/purcell/reformatter.el][reformatter]])
-- Run the current buffer with ~C-c C-c~ (~uiua run~, output in ~*compilation*~)
-- Standalone compilation with ~C-c C-k~ (~uiua stand~)
-- LSP support via Eglot or lsp-mode (see [[*LSP setup]] below)
-- Quail input method for inserting Unicode glyphs by name (see [[*Input method]])
+Besides highlighting, the mode formats the buffer with ~uiua fmt~ on
+save (via [[https://github.com/purcell/reformatter.el][reformatter]]), runs it with ~C-c C-c~ (~uiua run~) and
+compiles a standalone executable with ~C-c C-k~ (~uiua stand~).
+There is also an LSP setup and an input method, described below.
 
 ** Setup
 
-Users with Emacs 29+ and tree-sitter support should prefer [[https://github.com/crmsnbleyd/uiua-ts-mode][uiua-ts-mode]].
+Users with an Emacs that supports treesitter should prefer [[https://github.com/crmsnbleyd/uiua-ts-mode][uiua-ts-mode]].
 
-Otherwise, install from MELPA:
+Otherwise, to use this conventional major mode:
 #+begin_src emacs-lisp
   (use-package uiua-mode
     :mode "\\.ua\\'"
@@ -32,10 +30,10 @@ Otherwise, install from MELPA:
 
 ** LSP setup
 
-Uiua ships a built-in language server (~uiua lsp~).  Configure it once
-in your init file — no changes to the package are needed.
+The Uiua binary includes a language server (~uiua lsp~).  To use it,
+add one of the following to your init file.
 
-*** Eglot (built-in, Emacs 29+)
+*** Eglot (Emacs 29+)
 #+begin_src emacs-lisp
   (with-eval-after-load 'eglot
     (add-to-list 'eglot-server-programs
@@ -59,8 +57,8 @@ in your init file — no changes to the package are needed.
 
 ** Input method
 
-~uiua-input.el~ provides a Quail input method for inserting Unicode glyphs
-by their ASCII names.  Load it and activate it:
+~uiua-input.el~ is a Quail input method that inserts glyphs by their
+names.  To turn it on in Uiua buffers:
 
 #+begin_src emacs-lisp
   (require 'uiua-input)                    ; or (load "path/to/uiua-input.el")
@@ -68,8 +66,8 @@ by their ASCII names.  Load it and activate it:
             (lambda () (set-input-method "uiua")))
 #+end_src
 
-Then type ~\NAME~ to insert the corresponding glyph.  Multi-word names use
-hyphens:
+Then type ~\NAME~ to get the glyph.  Names with several words are joined
+by hyphens:
 
 | Typed sequence      | Inserted glyph |
 |---------------------+----------------|
@@ -79,12 +77,12 @@ hyphens:
 | ~\absolute-value~   | ~⌵~            |
 | ~\inner-product~    | ~⨰~            |
 
-To regenerate ~uiua-input.el~ after a Uiua release:
+To regenerate ~uiua-input.el~ for a new Uiua release:
 #+begin_src sh
   emacs --batch --script uiua-input-gen.el
 #+end_src
 
 ** Screenshots
-Syntax highlighting of various Uiua elements, in [[https://github.com/crmsnbleyd/flexoki-emacs-theme][flexoki-theme]].
+Syntax highlighting of various uiua elements, in [[https://codeberg.org/crmsnbleyd/flexoki-emacs-theme][flexoki-theme]].
 #+caption: Showing various glyphs with syntax highlighting
 [[https://github.com/crmsnbleyd/uiua-mode/blob/main/assets/uiua-example.png]]

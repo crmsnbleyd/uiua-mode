@@ -15,6 +15,7 @@
 (require 'compile)
 (require 'face-remap)
 (require 'seq)
+(require 'subr-x)
 (require 'reformatter)
 (require 'regexp-opt)
 (eval-when-compile (require 'rx))
@@ -197,9 +198,9 @@ If GLYPHS is nil, only the latter behaviour is displayed."
      ("\\([gdr]\\)i" 1 'uiua-monadic-modifier )
      (,(rx
         (seq
-	 (opt (any "`¯"))
-	 (one-or-more (any "0-9"))
-	 (opt (group "." (one-or-more (any "0-9"))))))
+	 (opt (in "`¯"))
+	 (one-or-more (in "0-9"))
+	 (opt (group "." (one-or-more (in "0-9"))))))
       . 'uiua-number)
      (,(uiua--generate-font-lock-matcher
 	uiua--monadic-function-glyphs
@@ -291,6 +292,7 @@ If GLYPHS is nil, only the latter behaviour is displayed."
   :stdin t
   :stdout t
   :input-file (reformatter-temp-file)
+  :exit-code-success-p zerop
   :lighter " UiuaFmt")
 
 ;;; ── Completion ──────────────────────────────────────────────────────────────
@@ -312,12 +314,12 @@ candidate replaces the entire \\\\NAME sequence with the glyph."
             (mapcar #'car table)
             :annotation-function
             (lambda (name)
-              (when-let ((glyph (cdr (assoc name table))))
+              (when-let* ((glyph (cdr (assoc name table))))
                 (concat "  " glyph)))
             :exit-function
             (lambda (name status)
               (when (eq status 'finished)
-                (when-let ((glyph (cdr (assoc name table))))
+                (when-let* ((glyph (cdr (assoc name table))))
                   ;; At this point the completed name has been inserted.
                   ;; Delete backslash + name and insert the glyph.
                   (delete-region (- (point) (length name) 1) (point))
@@ -342,6 +344,12 @@ candidate replaces the entire \\\\NAME sequence with the glyph."
     map)
   "Keymap for `uiua-base-mode', inherited by `uiua-mode' and `uiua-ts-mode'.")
 
+(defvar uiua-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "C-c C-c") #'uiua-run-buffer)
+    map)
+  "Keymap for `uiua-mode'.")
+
 ;;; ── Mode definitions ────────────────────────────────────────────────────────
 
 ;;;###autoload
@@ -351,9 +359,8 @@ candidate replaces the entire \\\\NAME sequence with the glyph."
   (setq-local comment-start "#")
   (setq-local comment-start-skip "#+\\s-*")
   (add-hook 'input-method-activate-hook #'uiua--capf-activate nil t)
-  (add-hook 'input-method-deactivate-hook #'uiua--capf-deactivate nil t))
-
-(add-hook 'uiua-base-mode-hook 'uiua-format-on-save-mode)
+  (add-hook 'input-method-deactivate-hook #'uiua--capf-deactivate nil t)
+  (uiua-format-on-save-mode 1))
 
 ;;;###autoload
 (define-derived-mode uiua-mode uiua-base-mode "Uiua"
